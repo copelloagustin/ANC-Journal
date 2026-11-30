@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diario & Caja — Registro Diario y Bitácora</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #ffffff;
+            color: #0f172a;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        textarea.journal-editor {
+            line-height: 1.75;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-white text-slate-900 antialiased selection:bg-indigo-100 selection:text-indigo-900 pb-14">
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- TOP HEADER: NAVEGACIÓN DE FECHA, CALENDARIO, BÚSQUEDA Y RESPALDO      -->
+    <!-- ===================================================================== -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div class="max-w-[1380px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Marca & Navegador de Fecha -->
+            <div class="flex items-center gap-3 sm:gap-4 flex-wrap">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+                        <i data-lucide="book-open-check" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-none">Diario & Caja</h1>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Bitácora Personal & Flujo Diario</p>
+                    </div>
+                </div>
+
+                <!-- Controles de Día (< Hoy Fecha >) -->
+                <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-1 gap-1">
+                    <button id="prevDayBtn" type="button" class="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-xs transition-all" title="Día anterior">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <button id="todayBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 hover:bg-white transition-all">
+                        Hoy
+                    </button>
+                    <input type="date" id="datePickerInput" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-mono font-medium text-slate-800 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                    <button id="nextDayBtn" type="button" class="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white hover:shadow-xs transition-all" title="Día siguiente">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Herramientas: Agendar Futura, Calendario Mensual, Historial/Buscar, Exportar/Importar -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="openScheduleModalBtn" type="button" onclick="openScheduleModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs transition-colors">
+                    <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+                    <span>+ Agendar actividad</span>
+                </button>
+                <button id="toggleMonthCalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>Vista Mes</span>
+                </button>
+                <button id="openSearchModalBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors">
+                    <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Buscar / Historial</span>
+                </button>
+                <button id="exportJsonBtn" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 transition-colors" title="Exportar respaldo JSON">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span class="hidden sm:inline">Exportar</span>
+                </button>
+                <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700 flex items-center gap-1.5 cursor-pointer transition-colors" title="Importar respaldo JSON">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-600"></i>
+                    <span class="hidden sm:inline">Importar</span>
+                    <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-[1380px] mx-auto px-4 sm:px-6 pt-5 space-y-6">
+
+        <!-- ================================================================= -->
+        <!-- 0. CARTEL INTELIGENTE DE PRÓXIMAS ACTIVIDADES (HOY / MAÑANA / 7D) -->
+        <!-- ================================================================= -->
+        <section id="upcomingBannerSection" class="hidden"></section>
+
+        <!-- ================================================================= -->
+        <!-- 1. TIRA SEMANAL DE 7 DÍAS + FECHA EN ESPAÑOL                      -->
+        <!-- ================================================================= -->
+        <section class="space-y-3">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                    <h2 id="fullDateHeading" class="text-xl sm:text-2xl font-bold text-slate-900 capitalize tracking-tight">
+                        Domingo, 29 de Noviembre de 2026
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Navegá por la semana o tocá cualquier día para ver tu bitácora, agenda y movimientos.</p>
+                </div>
+                <div class="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Con Journal</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Agendado</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Con Movimientos</span>
+                </div>
+            </div>
+
+            <!-- Tira de 7 días centrada en la fecha seleccionada -->
+            <div id="weekStripGrid" class="grid grid-cols-7 gap-2"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 2. BARRA DE RESUMEN DIARIO Y ACUMULADO MENSUAL (4 KPIS)           -->
+        <!-- ================================================================= -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Ingresos del Día -->
+            <div class="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-medium text-slate-500">Ingresos del Día</span>
+                    <span class="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600">
+                        <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div id="kpiDayIncome" class="text-2xl font-bold font-mono tabular-nums text-emerald-600">$ 0</div>
+                <p id="kpiDayIncomeCount" class="text-[11px] text-slate-500 mt-1">0 ingresos registrados hoy</p>
+            </div>
+
+            <!-- Egresos del Día -->
+            <div class="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-medium text-slate-500">Egresos del Día</span>
+                    <span class="w-7 h-7 rounded-lg bg-rose-50 border border-rose-200/80 flex items-center justify-center text-rose-600">
+                        <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div id="kpiDayExpense" class="text-2xl font-bold font-mono tabular-nums text-rose-600">$ 0</div>
+                <p id="kpiDayExpenseCount" class="text-[11px] text-slate-500 mt-1">0 gastos registrados hoy</p>
+            </div>
+
+            <!-- Balance Neto del Día -->
+            <div class="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-xs font-medium text-slate-500">Balance Neto del Día</span>
+                    <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+                        <i data-lucide="scale" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div id="kpiDayNet" class="text-2xl font-bold font-mono tabular-nums text-slate-900">$ 0</div>
+                <p class="text-[11px] text-slate-500 mt-1">Diferencia entre ingresos y egresos de hoy</p>
+            </div>
+
+            <!-- Acumulado del Mes -->
+            <div class="bg-slate-50/70 border border-slate-200/90 rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span id="kpiMonthTitle" class="text-xs font-medium text-slate-500 capitalize">Acumulado Noviembre</span>
+                    <span class="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600">
+                        <i data-lucide="layers" class="w-4 h-4"></i>
+                    </span>
+                </div>
+                <div id="kpiMonthNet" class="text-2xl font-bold font-mono tabular-nums text-slate-900">$ 0</div>
+                <p id="kpiMonthBreakdown" class="text-[11px] text-slate-500 mt-1">Ing: $ 0 · Egr: $ 0</p>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 3. WORKSPACE PRINCIPAL DE DOS COLUMNAS: JOURNAL + CAJA DIARIA     -->
+        <!-- ================================================================= -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- ============================================================= -->
+            <!-- COLUMNA IZQUIERDA (6 COLS): JOURNAL DIGITAL & BITÁCORA        -->
+            <!-- ============================================================= -->
+            <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <i data-lucide="feather" class="w-4 h-4"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Journal & Agenda del Día</h3>
+                            <p class="text-[11px] text-slate-500">Actividades agendadas, bitácora horaria y notas</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openScheduleModal(state.selectedDate)" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200/80 text-[11px] font-semibold text-sky-700 flex items-center gap-1 transition-colors">
+                            <i data-lucide="calendar-plus" class="w-3 h-3"></i>
+                            <span>Agendar</span>
+                        </button>
+                        <span id="journalSaveStatus" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 flex items-center gap-1.5">
+                            <i data-lucide="check" class="w-3 h-3 text-emerald-600"></i>
+                            <span>Guardado</span>
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Bloque de Actividades Agendadas para la Fecha Seleccionada -->
+                <div class="bg-sky-50/60 border border-sky-200/80 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-sky-900 flex items-center gap-1.5">
+                            <i data-lucide="calendar-clock" class="w-3.5 h-3.5 text-sky-600"></i>
+                            Actividades Agendadas para este día
+                        </span>
+                        <span id="dayScheduledCountBadge" class="text-[11px] font-mono text-sky-700 bg-white px-2 py-0.5 rounded-md border border-sky-200/70">0 agendadas</span>
+                    </div>
+                    <div id="dayScheduledActivitiesList" class="space-y-2"></div>
+                </div>
+
+                <!-- Selector Rápido de Energía / Estado del Día -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-semibold text-slate-700">¿Cómo estuvo el día?</label>
+                    <div id="moodSelectorGrid" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- Etiquetas / Tags del Día -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-700">Etiquetas de actividad</label>
+                        <span class="text-[11px] text-slate-400">Tocá o agregá una nueva</span>
+                    </div>
+                    <div id="quickTagsContainer" class="flex flex-wrap items-center gap-1.5"></div>
+                    <form id="addCustomTagForm" class="flex items-center gap-2 pt-1">
+                        <input type="text" id="customTagInput" placeholder="Agregar etiqueta (ej. Estudio, Ensayo, Gym)..." class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500">
+                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition-colors">
+                            + Tag
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Bitácora por Bloques / Horarios ("Qué hice hoy paso a paso") -->
+                <div class="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            Bitácora rápida por horario / actividad
+                        </span>
+                        <span id="blocksCountBadge" class="text-[11px] font-mono text-slate-400">0 bloques</span>
+                    </div>
+
+                    <form id="addBlockForm" class="flex items-center gap-2">
+                        <input type="time" id="blockTimeInput" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-mono text-slate-700 focus:outline-none focus:border-indigo-500">
+                        <input type="text" id="blockTextInput" placeholder="Ej. Reunión, entrenamiento, trabajo..." required class="flex-1 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shrink-0 transition-colors">
+                            Anotar
+                        </button>
+                    </form>
+
+                    <div id="journalBlocksList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+                </div>
+
+                <!-- Editor Libre Narrativo -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="journalNarrativeTextarea" class="text-xs font-semibold text-slate-700">Notas & Reflexiones del Día</label>
+                        <span id="journalCharCount" class="text-[11px] font-mono text-slate-400">0 palabras</span>
+                    </div>
+                    <textarea id="journalNarrativeTextarea" rows="8" placeholder="Escribí libremente sobre tu día, logros, aprendizajes, cómo te sentiste o qué querés priorizar mañana..." class="journal-editor w-full p-4 rounded-xl bg-slate-50/60 hover:bg-slate-50 focus:bg-white border border-slate-200 focus:border-indigo-500 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-colors resize-y"></textarea>
+                </div>
+            </div>
+
+            <!-- ============================================================= -->
+            <!-- COLUMNA DERECHA (6 COLS): REGISTRO DIARIO DE INGRESOS/EGRESOS -->
+            <!-- ============================================================= -->
+            <div class="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                        </span>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900">Movimientos del Día</h3>
+                            <p class="text-[11px] text-slate-500">Registrá cada ingreso o gasto de la fecha</p>
+                        </div>
+                    </div>
+                    <span id="dayMovementsBadge" class="text-[11px] font-mono font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        0 registros
+                    </span>
+                </div>
+
+                <!-- Formulario Rápido Inline -->
+                <form id="txForm" class="bg-slate-50/90 border border-slate-200/90 rounded-xl p-4 space-y-3">
+                    <input type="hidden" id="editingTxId">
+                    <div class="flex items-center justify-between">
+                        <span id="txFormTitleLabel" class="text-xs font-semibold text-slate-700">Nuevo movimiento</span>
+                        <button type="button" id="cancelEditTxBtn" onclick="resetTxForm()" class="hidden text-xs font-medium text-amber-600 hover:underline">
+                            Cancelar edición
+                        </button>
+                    </div>
+
+                    <!-- Toggle Ingreso / Egreso -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="expense" checked class="peer hidden">
+                            <div class="py-2 text-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-500 peer-checked:bg-rose-50 peer-checked:border-rose-300 peer-checked:text-rose-700 transition-all">
+                                − Egreso / Gasto
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="income" class="peer hidden">
+                            <div class="py-2 text-center rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-500 peer-checked:bg-emerald-50 peer-checked:border-emerald-300 peer-checked:text-emerald-700 transition-all">
+                                + Ingreso
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <div class="sm:col-span-7">
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Concepto / Descripción</label>
+                            <input type="text" id="txConcept" placeholder="Ej. Café, Supermercado, Cobro clase..." required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Monto ($ ARS)</label>
+                            <input type="number" step="any" min="0" id="txAmount" placeholder="0" required class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-mono font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Categoría</label>
+                            <select id="txCategory" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-indigo-500">
+                                <option value="Comida & Café">Comida & Café</option>
+                                <option value="Supermercado">Supermercado</option>
+                                <option value="Transporte & Nafta">Transporte & Nafta</option>
+                                <option value="Trabajo & Honorarios">Trabajo & Honorarios</option>
+                                <option value="Compras">Compras</option>
+                                <option value="Servicios & Hogar">Servicios & Hogar</option>
+                                <option value="Salud & Deporte">Salud & Deporte</option>
+                                <option value="Ocio & Salidas">Ocio & Salidas</option>
+                                <option value="Otros">Otros</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 mb-1">Medio de Pago</label>
+                            <select id="txMethod" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-indigo-500">
+                                <option value="Transferencia / MP">Transferencia / MP</option>
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Débito">Débito</option>
+                                <option value="Crédito">Crédito</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-end pt-1">
+                        <button type="submit" id="saveTxBtn" class="w-full sm:w-auto px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-white transition-colors">
+                            Registrar Movimiento
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Barra de Proporción Visual (Ingresos vs Egresos del Día) -->
+                <div id="dailyRatioBox" class="bg-slate-50/70 border border-slate-200/80 rounded-xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-medium text-slate-600">Proporción del Día</span>
+                        <span id="dailyRatioLabels" class="font-mono text-[11px] text-slate-500">Sin movimientos hoy</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden flex">
+                        <div id="incomeRatioBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+                        <div id="expenseRatioBar" class="h-full bg-rose-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Filtros y Listado Cronológico del Día -->
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 text-xs">
+                            <button type="button" onclick="setTxFilter('all')" id="filterAllBtn" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-medium">Todos</button>
+                            <button type="button" onclick="setTxFilter('income')" id="filterIncomeBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 font-medium">Ingresos</button>
+                            <button type="button" onclick="setTxFilter('expense')" id="filterExpenseBtn" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 font-medium">Egresos</button>
+                        </div>
+                        <select id="categoryFilterSelect" onchange="setCategoryFilter(this.value)" class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 focus:outline-none">
+                            <option value="ALL">Todas las categorías</option>
+                        </select>
+                    </div>
+
+                    <div id="dayTransactionsList" class="space-y-2 max-h-[380px] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: VISTA CALENDARIO MENSUAL                                     -->
+    <!-- ===================================================================== -->
+    <div id="monthCalModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-3xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <button type="button" onclick="shiftModalMonth(-1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <h3 id="modalMonthLabel" class="text-base font-bold text-slate-900 capitalize min-w-[150px] text-center">Noviembre 2026</h3>
+                    <button type="button" onclick="shiftModalMonth(1)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <button type="button" onclick="closeMonthCalModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div>
+            </div>
+
+            <div id="monthCalGrid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: BUSCADOR GLOBAL E HISTORIAL DE JOURNAL Y MOVIMIENTOS         -->
+    <!-- ===================================================================== -->
+    <div id="searchModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Buscar en Journal & Movimientos</h3>
+                    <p class="text-xs text-slate-500">Buscá por palabra clave, etiqueta, categoría o fecha</p>
+                </div>
+                <button type="button" onclick="closeSearchModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="globalSearchInput" placeholder="Escribí para filtrar notas del journal, bloques horarios o gastos..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500">
+            </div>
+
+            <div id="searchResultsList" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: AGENDAR / EDITAR / REAGENDAR ACTIVIDAD FUTURA                -->
+    <!-- ===================================================================== -->
+    <div id="scheduleModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h3 id="scheduleModalTitle" class="text-base font-bold text-slate-900">Agendar Actividad Futura</h3>
+                        <p class="text-[11px] text-slate-500">Se ubicará en su fecha y te avisará cuando esté próxima</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeScheduleModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="scheduleForm" class="space-y-3.5">
+                <input type="hidden" id="editingScheduleId">
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Fecha</label>
+                        <input type="date" id="schedDateInput" required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono font-medium text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Hora (opcional)</label>
+                        <input type="time" id="schedTimeInput" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-900 focus:outline-none focus:bg-white focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Actividad / Recordatorio</label>
+                    <input type="text" id="schedTitleInput" placeholder="Ej. Turno médico, Entrega de proyecto, Ensayo..." required class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Etiqueta / Categoría</label>
+                    <select id="schedTagInput" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-indigo-500">
+                        <option value="Trabajo">Trabajo</option>
+                        <option value="Estudio">Estudio</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Trámite">Trámite</option>
+                        <option value="Ensayo / Show">Ensayo / Show</option>
+                        <option value="Salud & Deporte">Salud & Deporte</option>
+                        <option value="Reunión">Reunión</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Nota o detalle breve (opcional)</label>
+                    <textarea id="schedNoteInput" rows="2" placeholder="Dirección, link, materiales a llevar o aclaraciones..." class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-indigo-500 resize-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeScheduleModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700">
+                        Cancelar
+                    </button>
+                    <button type="submit" id="saveScheduleBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white">
+                        Guardar en Agenda
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC (INDEPENDENT STORAGE KEY)                -->
+    <!-- ===================================================================== -->
+    <script>
+        const STORAGE_KEY = 'bitacora_flujo_diario_v1';
+
+        const MOOD_OPTIONS = [
+            { id: 'productivo', label: 'Productivo', emoji: '⚡' },
+            { id: 'tranquilo', label: 'Tranquilo', emoji: '🌿' },
+            { id: 'creativo', label: 'Creativo', emoji: '🎯' },
+            { id: 'intenso', label: 'Intenso', emoji: '🔥' },
+            { id: 'descanso', label: 'Descanso', emoji: '☕' }
+        ];
+
+        const DEFAULT_TAGS = ['Trabajo', 'Estudio', 'Entrenamiento', 'Proyectos', 'Familia & Amigos', 'Compras'];
+
+        let state = {
+            selectedDate: '2026-11-29',
+            modalYear: 2026,
+            modalMonth: 10, // 0-indexed (10 = Noviembre)
+            txTypeFilter: 'all',
+            txCategoryFilter: 'ALL',
+            customTags: [...DEFAULT_TAGS],
+            // entriesByDate[YYYY-MM-DD] = { mood, tags: [], blocks: [{id, time, text}], narrative: '', updatedAt }
+            entriesByDate: {},
+            // scheduledActivities: [{ id, date, time, title, note, tag, completed }]
+            scheduledActivities: [],
+            // transactions: [{ id, date, type, concept, amount, category, method, createdAt }]
+            transactions: []
+        };
+
+        let saveIndicatorTimeout = null;
+
+        // =====================================================================
+        // PERSISTENCE
+        // =====================================================================
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state = { ...state, ...parsed };
+                }
+                if (!state.entriesByDate || typeof state.entriesByDate !== 'object') state.entriesByDate = {};
+                if (!Array.isArray(state.scheduledActivities)) state.scheduledActivities = [];
+                if (!Array.isArray(state.transactions)) state.transactions = [];
+                if (!Array.isArray(state.customTags) || state.customTags.length === 0) state.customTags = [...DEFAULT_TAGS];
+                if (!state.selectedDate) state.selectedDate = '2026-11-29';
+            } catch (err) {
+                console.error('Error leyendo bitácora:', err);
+            }
+        }
+
+        function saveState(showSavedBadge = true) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                if (showSavedBadge) {
+                    const badge = document.getElementById('journalSaveStatus');
+                    if (badge) {
+                        badge.innerHTML = `<i data-lucide="check" class="w-3 h-3 text-emerald-600"></i><span>Guardado</span>`;
+                        lucide.createIcons();
+                    }
+                }
+            } catch (err) {
+                console.error('Error guardando bitácora:', err);
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const styles = {
+                success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+                error: 'bg-rose-50 border-rose-200 text-rose-800',
+                info: 'bg-slate-900 border-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-lg transition-all ${styles[type] || styles.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.classList.add('opacity-0');
+                setTimeout(() => el.remove(), 250);
+            }, 2400);
+        }
+
+        // =====================================================================
+        // DATE & CURRENCY HELPERS
+        // =====================================================================
+        function formatARS(amount) {
+            const val = Number(amount) || 0;
+            const sign = val < 0 ? '-' : '';
+            const formatted = Math.abs(Math.round(val)).toLocaleString('es-AR');
+            return `${sign}$ ${formatted}`;
+        }
+
+        function parseLocalDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function toDateString(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function addDays(dateStr, delta) {
+            const d = parseLocalDate(dateStr);
+            d.setDate(d.getDate() + delta);
+            return toDateString(d);
+        }
+
+        function getDayEntry(dateStr = state.selectedDate) {
+            if (!state.entriesByDate[dateStr]) {
+                state.entriesByDate[dateStr] = {
+                    mood: '',
+                    tags: [],
+                    blocks: [],
+                    narrative: ''
+                };
+            }
+            return state.entriesByDate[dateStr];
+        }
+
+        function hasJournalContent(dateStr) {
+            const entry = state.entriesByDate[dateStr];
+            if (!entry) return false;
+            return Boolean(
+                (entry.narrative && entry.narrative.trim().length > 0) ||
+                (Array.isArray(entry.blocks) && entry.blocks.length > 0) ||
+                (Array.isArray(entry.tags) && entry.tags.length > 0) ||
+                entry.mood
+            );
+        }
+
+        function getScheduledForDate(dateStr) {
+            return (state.scheduledActivities || [])
+                .filter(a => a.date === dateStr)
+                .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+        }
+
+        function diffDaysBetween(fromDateStr, toDateStr) {
+            const a = parseLocalDate(fromDateStr);
+            const b = parseLocalDate(toDateStr);
+            const msPerDay = 24 * 60 * 60 * 1000;
+            return Math.round((b - a) / msPerDay);
+        }
+
+        function selectDate(dateStr) {
+            state.selectedDate = dateStr;
+            const d = parseLocalDate(dateStr);
+            state.modalYear = d.getFullYear();
+            state.modalMonth = d.getMonth();
+            resetTxForm();
+            saveState(false);
+            renderAll();
+        }
+
+        // =====================================================================
+        // RENDER: UPCOMING ACTIVITIES BANNER (HOY / MAÑANA / PRÓXIMOS DÍAS)
+        // =====================================================================
+        function renderUpcomingBanner() {
+            const container = document.getElementById('upcomingBannerSection');
+            if (!container) return;
+
+            const refDate = state.selectedDate;
+            const tomorrowStr = addDays(refDate, 1);
+
+            const pendingActivities = (state.scheduledActivities || [])
+                .filter(a => !a.completed)
+                .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99:99').localeCompare(b.time || '99:99'));
+
+            const todayItems = pendingActivities.filter(a => a.date === refDate);
+            const tomorrowItems = pendingActivities.filter(a => a.date === tomorrowStr);
+            const nextWeekItems = pendingActivities.filter(a => {
+                const diff = diffDaysBetween(refDate, a.date);
+                return diff >= 2 && diff <= 7;
+            });
+
+            if (todayItems.length === 0 && tomorrowItems.length === 0 && nextWeekItems.length === 0) {
+                container.classList.add('hidden');
+                container.innerHTML = '';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            const cardsHtml = [];
+
+            // 1. Cartel destacado de MAÑANA
+            if (tomorrowItems.length > 0) {
+                const first = tomorrowItems[0];
+                const extraCount = tomorrowItems.length - 1;
+                const timeBadge = first.time ? ` (${first.time})` : '';
+                const noteText = first.note ? ` — ${first.note}` : '';
+                const extraText = extraCount > 0 ? ` (+${extraCount} más)` : '';
+
+                cardsHtml.push(`
+                    <div class="rounded-2xl bg-amber-50/90 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                            </span>
+                            <div class="text-xs text-amber-950 min-w-0">
+                                <span class="font-bold uppercase tracking-wide text-amber-800">Mañana:</span>
+                                <span class="font-semibold">${first.title}${timeBadge}</span><span class="text-amber-800/90">${noteText}${extraText}</span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="selectDate('${tomorrowStr}')" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-[11px] font-semibold text-white shrink-0 transition-colors">
+                            Ir a mañana →
+                        </button>
+                    </div>
+                `);
+            }
+
+            // 2. Cartel de HOY AGENDADO
+            if (todayItems.length > 0) {
+                const summary = todayItems.map(it => `${it.title}${it.time ? ` (${it.time})` : ''}`).join(' · ');
+                cardsHtml.push(`
+                    <div class="rounded-2xl bg-sky-50/90 border border-sky-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-7 h-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                                <i data-lucide="calendar-check" class="w-4 h-4"></i>
+                            </span>
+                            <div class="text-xs text-sky-950 truncate">
+                                <span class="font-bold uppercase tracking-wide text-sky-800">Hoy agendado:</span>
+                                <span class="font-medium">${summary}</span>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-mono text-sky-700 shrink-0">${todayItems.length} ${todayItems.length === 1 ? 'pendiente' : 'pendientes'}</span>
+                    </div>
+                `);
+            }
+
+            // 3. Resumen compacto PRÓXIMOS DÍAS (2 a 7 días)
+            if (nextWeekItems.length > 0) {
+                const chipsHtml = nextWeekItems.slice(0, 4).map(it => {
+                    const diff = diffDaysBetween(refDate, it.date);
+                    const dateShort = parseLocalDate(it.date).toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
+                    return `
+                        <button type="button" onclick="selectDate('${it.date}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[11px] text-slate-700 transition-colors">
+                            <span class="font-mono font-semibold text-indigo-600">en ${diff}d (${dateShort})</span>
+                            <span class="font-medium truncate max-w-[160px]">${it.title}</span>
+                        </button>
+                    `;
+                }).join('');
+
+                cardsHtml.push(`
+                    <div class="rounded-2xl bg-slate-50 border border-slate-200/90 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                            <i data-lucide="calendar-days" class="w-3.5 h-3.5 text-indigo-600"></i>
+                            Próximos días:
+                        </span>
+                        <div class="flex items-center gap-1.5 flex-wrap">${chipsHtml}</div>
+                    </div>
+                `);
+            }
+
+            container.innerHTML = `<div class="space-y-2">${cardsHtml.join('')}</div>`;
+        }
+
+        // =====================================================================
+        // RENDER: HEADER, WEEK STRIP & KPIS
+        // =====================================================================
+        function renderDateHeaderAndWeekStrip() {
+            const dateInput = document.getElementById('datePickerInput');
+            dateInput.value = state.selectedDate;
+
+            const currentObj = parseLocalDate(state.selectedDate);
+            const fullText = currentObj.toLocaleDateString('es-AR', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+            document.getElementById('fullDateHeading').textContent = fullText;
+
+            // Tira semanal (Lunes a Domingo de la semana de selectedDate)
+            const dow = (currentObj.getDay() + 6) % 7; // Lunes = 0
+            const monday = new Date(currentObj);
+            monday.setDate(currentObj.getDate() - dow);
+
+            const strip = document.getElementById('weekStripGrid');
+            const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+            const cellsHtml = [];
+
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const dStr = toDateString(d);
+                const isSelected = dStr === state.selectedDate;
+                const hasJournal = hasJournalContent(dStr);
+                const dayScheduled = getScheduledForDate(dStr);
+                const hasScheduled = dayScheduled.length > 0;
+                const dayTxs = state.transactions.filter(t => t.date === dStr);
+                const hasTxs = dayTxs.length > 0;
+
+                cellsHtml.push(`
+                    <button type="button" onclick="selectDate('${dStr}')" class="rounded-xl border p-2 sm:p-2.5 flex flex-col items-center justify-center transition-all ${
+                        isSelected
+                            ? 'bg-slate-900 border-slate-900 text-white shadow-sm'
+                            : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
+                    }">
+                        <span class="text-[10px] uppercase font-semibold ${isSelected ? 'text-slate-300' : 'text-slate-400'}">${dayNames[i]}</span>
+                        <span class="text-sm sm:text-base font-bold font-mono mt-0.5">${d.getDate()}</span>
+                        <div class="flex items-center gap-1 mt-1 h-2">
+                            ${hasJournal ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-indigo-300' : 'bg-indigo-500'}" title="Con Journal"></span>` : ''}
+                            ${hasScheduled ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sky-300' : 'bg-sky-500'}" title="${dayScheduled.length} agendada(s)"></span>` : ''}
+                            ${hasTxs ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-300' : 'bg-emerald-500'}" title="Con Movimientos"></span>` : ''}
+                        </div>
+                    </button>
+                `);
+            }
+            strip.innerHTML = cellsHtml.join('');
+        }
+
+        function renderKPIs() {
+            const dayTxs = state.transactions.filter(t => t.date === state.selectedDate);
+            let dayInc = 0, dayIncCount = 0;
+            let dayExp = 0, dayExpCount = 0;
+
+            dayTxs.forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'income') {
+                    dayInc += amt;
+                    dayIncCount++;
+                } else {
+                    dayExp += amt;
+                    dayExpCount++;
+                }
+            });
+
+            const dayNet = dayInc - dayExp;
+            document.getElementById('kpiDayIncome').textContent = formatARS(dayInc);
+            document.getElementById('kpiDayIncomeCount').textContent = `${dayIncCount} ${dayIncCount === 1 ? 'ingreso registrado' : 'ingresos registrados'} hoy`;
+
+            document.getElementById('kpiDayExpense').textContent = formatARS(dayExp);
+            document.getElementById('kpiDayExpenseCount').textContent = `${dayExpCount} ${dayExpCount === 1 ? 'gasto registrado' : 'gastos registrados'} hoy`;
+
+            const netEl = document.getElementById('kpiDayNet');
+            netEl.textContent = formatARS(dayNet);
+            netEl.className = `text-2xl font-bold font-mono tabular-nums ${
+                dayNet > 0 ? 'text-emerald-600' : dayNet < 0 ? 'text-rose-600' : 'text-slate-900'
+            }`;
+
+            // Acumulado mensual
+            const monthPrefix = state.selectedDate.slice(0, 7);
+            const currentObj = parseLocalDate(state.selectedDate);
+            const monthName = currentObj.toLocaleDateString('es-AR', { month: 'long' });
+            document.getElementById('kpiMonthTitle').textContent = `Acumulado ${monthName}`;
+
+            let mInc = 0, mExp = 0;
+            state.transactions.filter(t => t.date.startsWith(monthPrefix)).forEach(t => {
+                const amt = Number(t.amount) || 0;
+                if (t.type === 'income') mInc += amt;
+                else mExp += amt;
+            });
+            const mNet = mInc - mExp;
+            const mNetEl = document.getElementById('kpiMonthNet');
+            mNetEl.textContent = formatARS(mNet);
+            mNetEl.className = `text-2xl font-bold font-mono tabular-nums ${
+                mNet > 0 ? 'text-emerald-600' : mNet < 0 ? 'text-rose-600' : 'text-slate-900'
+            }`;
+            document.getElementById('kpiMonthBreakdown').textContent = `Ing: ${formatARS(mInc)} · Egr: ${formatARS(mExp)}`;
+        }
+
+        // =====================================================================
+        // RENDER: JOURNAL & AGENDA DEL DÍA (IZQUIERDA)
+        // =====================================================================
+        function renderScheduledActivitiesForDay() {
+            const items = getScheduledForDate(state.selectedDate);
+            const badge = document.getElementById('dayScheduledCountBadge');
+            const list = document.getElementById('dayScheduledActivitiesList');
+            if (!badge || !list) return;
+
+            badge.textContent = `${items.length} ${items.length === 1 ? 'agendada' : 'agendadas'}`;
+
+            if (items.length === 0) {
+                list.innerHTML = `<p class="text-[11px] text-sky-800/70 italic">No hay actividades futuras agendadas para este día. Tocá <strong>+ Agendar</strong> para programar una.</p>`;
+                return;
+            }
+
+            list.innerHTML = items.map(act => {
+                const doneClass = act.completed ? 'opacity-60 line-through text-slate-500' : 'text-slate-900 font-semibold';
+                return `
+                    <div class="bg-white border border-sky-200/80 rounded-xl p-2.5 flex items-start justify-between gap-2 transition-all">
+                        <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                            <button type="button" onclick="toggleScheduledCompleted('${act.id}')" class="mt-0.5 w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                act.completed
+                                    ? 'bg-emerald-500 border-emerald-500 text-white'
+                                    : 'border-slate-300 hover:border-sky-500 bg-white'
+                            }" title="${act.completed ? 'Marcar como pendiente' : 'Marcar como realizada'}">
+                                ${act.completed ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                            </button>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    ${act.time ? `<span class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200/60">${act.time}</span>` : ''}
+                                    <span class="text-xs ${doneClass} truncate">${act.title}</span>
+                                    <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">${act.tag || 'Personal'}</span>
+                                </div>
+                                ${act.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${act.note}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="promoteScheduledToJournalBlock('${act.id}')" class="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50" title="Pasar a bitácora horaria del Journal">
+                                <i data-lucide="corner-down-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="openScheduleModal(null, '${act.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="Editar o reagendar fecha">
+                                <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="deleteScheduledActivity('${act.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Eliminar">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderJournalSection() {
+            renderScheduledActivitiesForDay();
+            const entry = getDayEntry(state.selectedDate);
+
+            // Mood buttons
+            const moodGrid = document.getElementById('moodSelectorGrid');
+            moodGrid.innerHTML = MOOD_OPTIONS.map(m => {
+                const active = entry.mood === m.id;
+                return `
+                    <button type="button" onclick="toggleDayMood('${m.id}')" class="px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 transition-all ${
+                        active
+                            ? 'bg-indigo-50 border-indigo-300 text-indigo-800 shadow-2xs'
+                            : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-600'
+                    }">
+                        <span>${m.emoji}</span>
+                        <span>${m.label}</span>
+                    </button>
+                `;
+            }).join('');
+
+            // Tags
+            const tagsContainer = document.getElementById('quickTagsContainer');
+            const allAvailableTags = Array.from(new Set([...state.customTags, ...(entry.tags || [])]));
+            tagsContainer.innerHTML = allAvailableTags.map(tag => {
+                const isSelected = (entry.tags || []).includes(tag);
+                return `
+                    <button type="button" onclick="toggleDayTag('${tag.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg border text-xs font-medium transition-all ${
+                        isSelected
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'
+                    }">
+                        #${tag}
+                    </button>
+                `;
+            }).join('');
+
+            // Bloques horarios
+            const blocks = entry.blocks || [];
+            document.getElementById('blocksCountBadge').textContent = `${blocks.length} ${blocks.length === 1 ? 'bloque' : 'bloques'}`;
+            const blocksList = document.getElementById('journalBlocksList');
+
+            if (blocks.length === 0) {
+                blocksList.innerHTML = `<p class="text-[11px] text-slate-400 italic py-1">Anotá actividades puntuales con hora para armar tu línea de tiempo del día.</p>`;
+            } else {
+                const sortedBlocks = blocks.slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+                blocksList.innerHTML = sortedBlocks.map(b => `
+                    <div class="flex items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-mono text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">${b.time || '--:--'}</span>
+                            <span class="text-slate-800 truncate">${b.text}</span>
+                        </div>
+                        <button type="button" onclick="deleteJournalBlock('${b.id}')" class="text-slate-400 hover:text-rose-600 p-1 rounded shrink-0" title="Eliminar bloque">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `).join('');
+            }
+
+            // Narrativa libre
+            const textarea = document.getElementById('journalNarrativeTextarea');
+            if (document.activeElement !== textarea) {
+                textarea.value = entry.narrative || '';
+            }
+            updateWordCount(entry.narrative || '');
+        }
+
+        function updateWordCount(text) {
+            const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            document.getElementById('journalCharCount').textContent = `${words} ${words === 1 ? 'palabra' : 'palabras'}`;
+        }
+
+        function toggleDayMood(moodId) {
+            const entry = getDayEntry(state.selectedDate);
+            entry.mood = entry.mood === moodId ? '' : moodId;
+            saveState();
+            renderJournalSection();
+            renderDateHeaderAndWeekStrip();
+            lucide.createIcons();
+        }
+
+        function toggleDayTag(tag) {
+            const entry = getDayEntry(state.selectedDate);
+            if (!Array.isArray(entry.tags)) entry.tags = [];
+            if (entry.tags.includes(tag)) {
+                entry.tags = entry.tags.filter(t => t !== tag);
+            } else {
+                entry.tags.push(tag);
+            }
+            saveState();
+            renderJournalSection();
+            renderDateHeaderAndWeekStrip();
+            lucide.createIcons();
+        }
+
+        function deleteJournalBlock(blockId) {
+            const entry = getDayEntry(state.selectedDate);
+            entry.blocks = (entry.blocks || []).filter(b => b.id !== blockId);
+            saveState();
+            renderJournalSection();
+            renderDateHeaderAndWeekStrip();
+            lucide.createIcons();
+        }
+
+        // =====================================================================
+        // SCHEDULED ACTIVITIES MODAL & ACTIONS
+        // =====================================================================
+        function openScheduleModal(defaultDate = null, editId = null) {
+            const modal = document.getElementById('scheduleModal');
+            const titleEl = document.getElementById('scheduleModalTitle');
+            const saveBtn = document.getElementById('saveScheduleBtn');
+            const idInput = document.getElementById('editingScheduleId');
+            const dateInput = document.getElementById('schedDateInput');
+            const timeInput = document.getElementById('schedTimeInput');
+            const titleInput = document.getElementById('schedTitleInput');
+            const tagInput = document.getElementById('schedTagInput');
+            const noteInput = document.getElementById('schedNoteInput');
+
+            if (editId) {
+                const act = (state.scheduledActivities || []).find(a => a.id === editId);
+                if (!act) return;
+                idInput.value = act.id;
+                titleEl.textContent = 'Editar / Reagendar Actividad';
+                saveBtn.textContent = 'Actualizar Agenda';
+                dateInput.value = act.date;
+                timeInput.value = act.time || '';
+                titleInput.value = act.title;
+                tagInput.value = act.tag || 'Personal';
+                noteInput.value = act.note || '';
+            } else {
+                idInput.value = '';
+                titleEl.textContent = 'Agendar Actividad Futura';
+                saveBtn.textContent = 'Guardar en Agenda';
+                dateInput.value = defaultDate || addDays(state.selectedDate, 1);
+                timeInput.value = '';
+                titleInput.value = '';
+                tagInput.value = 'Personal';
+                noteInput.value = '';
+            }
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => titleInput.focus(), 50);
+        }
+
+        function closeScheduleModal() {
+            document.getElementById('scheduleModal').classList.add('hidden');
+        }
+
+        function toggleScheduledCompleted(actId) {
+            const act = (state.scheduledActivities || []).find(a => a.id === actId);
+            if (!act) return;
+            act.completed = !act.completed;
+            saveState();
+            renderAll();
+            showToast(act.completed ? 'Actividad marcada como realizada' : 'Actividad marcada como pendiente', 'info');
+        }
+
+        function promoteScheduledToJournalBlock(actId) {
+            const act = (state.scheduledActivities || []).find(a => a.id === actId);
+            if (!act) return;
+            const entry = getDayEntry(state.selectedDate);
+            if (!Array.isArray(entry.blocks)) entry.blocks = [];
+            const now = new Date();
+            const fallbackTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            entry.blocks.push({
+                id: `blk_${Date.now()}`,
+                time: act.time || fallbackTime,
+                text: `${act.title}${act.note ? ` (${act.note})` : ''}`
+            });
+            act.completed = true;
+            saveState();
+            renderAll();
+            showToast('Pasado a la bitácora horaria del Journal', 'success');
+        }
+
+        function deleteScheduledActivity(actId) {
+            state.scheduledActivities = (state.scheduledActivities || []).filter(a => a.id !== actId);
+            saveState();
+            renderAll();
+            showToast('Actividad eliminada de la agenda', 'info');
+        }
+
+        // =====================================================================
+        // RENDER: MOVIMIENTOS DEL DÍA (DERECHA)
+        // =====================================================================
+        function renderTransactionsSection() {
+            const dayTxs = state.transactions.filter(t => t.date === state.selectedDate);
+            document.getElementById('dayMovementsBadge').textContent = `${dayTxs.length} ${dayTxs.length === 1 ? 'registro' : 'registros'}`;
+
+            // Barra de proporción visual
+            const totalInc = dayTxs.filter(t => t.type === 'income').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+            const totalExp = dayTxs.filter(t => t.type === 'expense').reduce((s, t) => s + (Number(t.amount) || 0), 0);
+            const grandTotal = totalInc + totalExp;
+
+            const incBar = document.getElementById('incomeRatioBar');
+            const expBar = document.getElementById('expenseRatioBar');
+            const ratioLabels = document.getElementById('dailyRatioLabels');
+
+            if (grandTotal === 0) {
+                incBar.style.width = '0%';
+                expBar.style.width = '0%';
+                ratioLabels.textContent = 'Sin movimientos hoy';
+            } else {
+                const incPct = Math.round((totalInc / grandTotal) * 100);
+                const expPct = 100 - incPct;
+                incBar.style.width = `${incPct}%`;
+                expBar.style.width = `${expPct}%`;
+                ratioLabels.textContent = `Ingresos ${incPct}% · Egresos ${expPct}%`;
+            }
+
+            // Actualizar selector de categorías disponibles en el día
+            const catSelect = document.getElementById('categoryFilterSelect');
+            const usedCats = Array.from(new Set(dayTxs.map(t => t.category)));
+            const prevCat = state.txCategoryFilter;
+            catSelect.innerHTML = `<option value="ALL">Todas las categorías</option>` +
+                usedCats.map(c => `<option value="${c}">${c}</option>`).join('');
+            if (usedCats.includes(prevCat)) {
+                catSelect.value = prevCat;
+            } else {
+                state.txCategoryFilter = 'ALL';
+                catSelect.value = 'ALL';
+            }
+
+            // Filtrado de lista
+            let filtered = dayTxs.slice();
+            if (state.txTypeFilter === 'income') filtered = filtered.filter(t => t.type === 'income');
+            if (state.txTypeFilter === 'expense') filtered = filtered.filter(t => t.type === 'expense');
+            if (state.txCategoryFilter !== 'ALL') filtered = filtered.filter(t => t.category === state.txCategoryFilter);
+
+            const listContainer = document.getElementById('dayTransactionsList');
+            if (filtered.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/40">
+                        <p class="text-xs font-medium text-slate-500">No hay movimientos registrados para esta vista.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Usá el formulario de arriba para anotar tu primer ingreso o gasto del día.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listContainer.innerHTML = filtered.map(tx => {
+                const isInc = tx.type === 'income';
+                return `
+                    <div class="p-3 rounded-xl bg-white hover:bg-slate-50/80 border border-slate-200/90 flex items-center justify-between gap-3 transition-colors">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                                isInc ? 'bg-emerald-50 text-emerald-600 border border-emerald-200/70' : 'bg-rose-50 text-rose-600 border border-rose-200/70'
+                            }">
+                                <i data-lucide="${isInc ? 'arrow-down-left' : 'arrow-up-right'}" class="w-4 h-4"></i>
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-slate-900 truncate">${tx.concept}</div>
+                                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5 flex-wrap">
+                                    <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">${tx.category}</span>
+                                    <span>·</span>
+                                    <span>${tx.method}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span class="text-sm font-bold font-mono tabular-nums ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${isInc ? '+' : '-'}${formatARS(tx.amount)}
+                            </span>
+                            <button type="button" onclick="startEditTransaction('${tx.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="Editar">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button type="button" onclick="deleteTransaction('${tx.id}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Eliminar">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setTxFilter(type) {
+            state.txTypeFilter = type;
+            ['All', 'Income', 'Expense'].forEach(label => {
+                const key = label.toLowerCase();
+                const btn = document.getElementById(`filter${label}Btn`);
+                if (btn) {
+                    btn.className = state.txTypeFilter === key
+                        ? 'px-2.5 py-1 rounded-lg bg-slate-900 text-white font-medium'
+                        : 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 font-medium';
+                }
+            });
+            renderTransactionsSection();
+            lucide.createIcons();
+        }
+
+        function setCategoryFilter(cat) {
+            state.txCategoryFilter = cat;
+            renderTransactionsSection();
+            lucide.createIcons();
+        }
+
+        function startEditTransaction(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+            document.getElementById('editingTxId').value = tx.id;
+            document.getElementById('txFormTitleLabel').textContent = 'Editando movimiento';
+            document.getElementById('saveTxBtn').textContent = 'Guardar Cambios';
+            document.getElementById('cancelEditTxBtn').classList.remove('hidden');
+
+            const radio = document.querySelector(`input[name="txType"][value="${tx.type}"]`);
+            if (radio) radio.checked = true;
+            document.getElementById('txConcept').value = tx.concept;
+            document.getElementById('txAmount').value = tx.amount;
+            document.getElementById('txCategory').value = tx.category;
+            document.getElementById('txMethod').value = tx.method;
+        }
+
+        function resetTxForm() {
+            document.getElementById('editingTxId').value = '';
+            document.getElementById('txFormTitleLabel').textContent = 'Nuevo movimiento';
+            document.getElementById('saveTxBtn').textContent = 'Registrar Movimiento';
+            document.getElementById('cancelEditTxBtn').classList.add('hidden');
+            document.getElementById('txConcept').value = '';
+            document.getElementById('txAmount').value = '';
+            const expRadio = document.querySelector('input[name="txType"][value="expense"]');
+            if (expRadio) expRadio.checked = true;
+        }
+
+        function deleteTransaction(txId) {
+            state.transactions = state.transactions.filter(t => t.id !== txId);
+            saveState();
+            renderAll();
+            showToast('Movimiento eliminado', 'info');
+        }
+
+        // =====================================================================
+        // MODAL: VISTA CALENDARIO MENSUAL
+        // =====================================================================
+        function openMonthCalModal() {
+            const d = parseLocalDate(state.selectedDate);
+            state.modalYear = d.getFullYear();
+            state.modalMonth = d.getMonth();
+            renderMonthCalGrid();
+            document.getElementById('monthCalModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeMonthCalModal() {
+            document.getElementById('monthCalModal').classList.add('hidden');
+        }
+
+        function shiftModalMonth(delta) {
+            const d = new Date(state.modalYear, state.modalMonth + delta, 1);
+            state.modalYear = d.getFullYear();
+            state.modalMonth = d.getMonth();
+            renderMonthCalGrid();
+        }
+
+        function renderMonthCalGrid() {
+            const y = state.modalYear;
+            const m = state.modalMonth;
+            const titleDate = new Date(y, m, 1);
+            document.getElementById('modalMonthLabel').textContent = titleDate.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+
+            const firstDow = (titleDate.getDay() + 6) % 7;
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            const grid = document.getElementById('monthCalGrid');
+
+            const cells = [];
+            for (let i = 0; i < firstDow; i++) {
+                cells.push(`<div class="h-16 rounded-xl bg-slate-50/40"></div>`);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const isSelected = dStr === state.selectedDate;
+                const hasJournal = hasJournalContent(dStr);
+                const dayScheduled = getScheduledForDate(dStr);
+                const hasScheduled = dayScheduled.length > 0;
+                const dayTxs = state.transactions.filter(t => t.date === dStr);
+                const net = dayTxs.reduce((s, t) => s + (t.type === 'income' ? Number(t.amount) : -Number(t.amount)), 0);
+
+                cells.push(`
+                    <button type="button" onclick="selectDateFromModal('${dStr}')" class="h-16 rounded-xl border p-1.5 flex flex-col justify-between text-left transition-all ${
+                        isSelected
+                            ? 'bg-slate-900 border-slate-900 text-white'
+                            : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-800'
+                    }">
+                        <div class="flex items-center justify-between w-full">
+                            <span class="text-xs font-mono font-bold">${day}</span>
+                            <div class="flex items-center gap-1">
+                                ${hasScheduled ? `<span class="px-1 rounded text-[9px] font-mono font-bold ${isSelected ? 'bg-sky-400/25 text-sky-200' : 'bg-sky-100 text-sky-700'}" title="${dayScheduled.length} agendada(s)">${dayScheduled.length}</span>` : ''}
+                                ${hasJournal ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-indigo-300' : 'bg-indigo-500'}"></span>` : ''}
+                            </div>
+                        </div>
+                        ${dayTxs.length > 0 ? `
+                            <span class="text-[10px] font-mono truncate w-full ${
+                                isSelected ? 'text-emerald-300' : (net >= 0 ? 'text-emerald-600' : 'text-rose-600')
+                            }">
+                                ${net >= 0 ? '+' : ''}${Math.round(net / 1000)}k
+                            </span>
+                        ` : (hasScheduled
+                            ? `<span class="text-[10px] truncate w-full ${isSelected ? 'text-sky-200' : 'text-sky-700'}">${dayScheduled[0].title}</span>`
+                            : '<span class="text-[10px] text-transparent">-</span>')}
+                    </button>
+                `);
+            }
+            grid.innerHTML = cells.join('');
+        }
+
+        function selectDateFromModal(dStr) {
+            closeMonthCalModal();
+            selectDate(dStr);
+        }
+
+        // =====================================================================
+        // MODAL: BUSCADOR E HISTORIAL
+        // =====================================================================
+        function openSearchModal() {
+            document.getElementById('searchModal').classList.remove('hidden');
+            const input = document.getElementById('globalSearchInput');
+            input.value = '';
+            renderSearchResults('');
+            setTimeout(() => input.focus(), 50);
+            lucide.createIcons();
+        }
+
+        function closeSearchModal() {
+            document.getElementById('searchModal').classList.add('hidden');
+        }
+
+        function renderSearchResults(query) {
+            const q = query.trim().toLowerCase();
+            const container = document.getElementById('searchResultsList');
+            const results = [];
+
+            // Buscar en entradas de Journal
+            Object.entries(state.entriesByDate).forEach(([dateStr, entry]) => {
+                if (!hasJournalContent(dateStr)) return;
+                const blocksText = (entry.blocks || []).map(b => `${b.time} ${b.text}`).join(' · ');
+                const tagsText = (entry.tags || []).map(t => `#${t}`).join(' ');
+                const searchable = `${dateStr} ${entry.narrative || ''} ${blocksText} ${tagsText} ${entry.mood || ''}`.toLowerCase();
+
+                if (!q || searchable.includes(q)) {
+                    results.push({
+                        kind: 'journal',
+                        date: dateStr,
+                        title: tagsText || 'Entrada de Journal',
+                        preview: entry.narrative || blocksText || `Estado: ${entry.mood}`
+                    });
+                }
+            });
+
+            // Buscar en movimientos
+            state.transactions.forEach(tx => {
+                const searchable = `${tx.date} ${tx.concept} ${tx.category} ${tx.method}`.toLowerCase();
+                if (!q || searchable.includes(q)) {
+                    results.push({
+                        kind: 'tx',
+                        date: tx.date,
+                        type: tx.type,
+                        amount: tx.amount,
+                        title: tx.concept,
+                        preview: `${tx.category} · ${tx.method}`
+                    });
+                }
+            });
+
+            // Buscar en actividades agendadas
+            (state.scheduledActivities || []).forEach(act => {
+                const searchable = `${act.date} ${act.title} ${act.note || ''} ${act.tag || ''}`.toLowerCase();
+                if (!q || searchable.includes(q)) {
+                    results.push({
+                        kind: 'scheduled',
+                        date: act.date,
+                        time: act.time,
+                        completed: act.completed,
+                        title: act.title,
+                        preview: `${act.tag || 'Agenda'}${act.note ? ` · ${act.note}` : ''}`
+                    });
+                }
+            });
+
+            results.sort((a, b) => b.date.localeCompare(a.date));
+
+            if (results.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-8">No se encontraron coincidencias.</p>`;
+                return;
+            }
+
+            container.innerHTML = results.slice(0, 40).map(r => {
+                const formattedDate = parseLocalDate(r.date).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
+                if (r.kind === 'journal') {
+                    return `
+                        <button type="button" onclick="jumpToSearchResult('${r.date}')" class="w-full text-left p-3 rounded-xl bg-slate-50 hover:bg-indigo-50/60 border border-slate-200 transition-colors space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-indigo-700 flex items-center gap-1.5">
+                                    <i data-lucide="feather" class="w-3 h-3"></i>
+                                    Journal · ${formattedDate}
+                                </span>
+                                <span class="text-[11px] font-mono text-slate-500">${r.title}</span>
+                            </div>
+                            <p class="text-xs text-slate-700 line-clamp-2">${r.preview}</p>
+                        </button>
+                    `;
+                }
+                if (r.kind === 'scheduled') {
+                    return `
+                        <button type="button" onclick="jumpToSearchResult('${r.date}')" class="w-full text-left p-3 rounded-xl bg-sky-50/70 hover:bg-sky-50 border border-sky-200 flex items-center justify-between gap-2 transition-colors">
+                            <div class="min-w-0">
+                                <div class="text-xs font-semibold text-sky-950 truncate">${r.title}${r.time ? ` (${r.time})` : ''}</div>
+                                <div class="text-[11px] text-sky-700">${formattedDate} · ${r.preview}</div>
+                            </div>
+                            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${r.completed ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                                ${r.completed ? 'Realizada' : 'Agendada'}
+                            </span>
+                        </button>
+                    `;
+                }
+                const isInc = r.type === 'income';
+                return `
+                    <button type="button" onclick="jumpToSearchResult('${r.date}')" class="w-full text-left p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 transition-colors">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-900 truncate">${r.title}</div>
+                            <div class="text-[11px] text-slate-500">${formattedDate} · ${r.preview}</div>
+                        </div>
+                        <span class="text-xs font-bold font-mono shrink-0 ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                            ${isInc ? '+' : '-'}${formatARS(r.amount)}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function jumpToSearchResult(dateStr) {
+            closeSearchModal();
+            selectDate(dateStr);
+        }
+
+        // =====================================================================
+        // MASTER RENDER & EVENT LISTENERS
+        // =====================================================================
+        function renderAll() {
+            renderUpcomingBanner();
+            renderDateHeaderAndWeekStrip();
+            renderKPIs();
+            renderJournalSection();
+            renderTransactionsSection();
+            lucide.createIcons();
+        }
+
+        function setupEventListeners() {
+            document.getElementById('prevDayBtn').addEventListener('click', () => {
+                selectDate(addDays(state.selectedDate, -1));
+            });
+
+            document.getElementById('nextDayBtn').addEventListener('click', () => {
+                selectDate(addDays(state.selectedDate, 1));
+            });
+
+            document.getElementById('todayBtn').addEventListener('click', () => {
+                const now = new Date();
+                selectDate(toDateString(now));
+            });
+
+            document.getElementById('datePickerInput').addEventListener('change', (e) => {
+                if (e.target.value) selectDate(e.target.value);
+            });
+
+            // Auto-guardado del Journal narrativo
+            document.getElementById('journalNarrativeTextarea').addEventListener('input', (e) => {
+                const val = e.target.value;
+                const entry = getDayEntry(state.selectedDate);
+                entry.narrative = val;
+                updateWordCount(val);
+
+                const badge = document.getElementById('journalSaveStatus');
+                if (badge) {
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span><span>Guardando...</span>`;
+                }
+
+                clearTimeout(saveIndicatorTimeout);
+                saveIndicatorTimeout = setTimeout(() => {
+                    saveState(true);
+                    renderDateHeaderAndWeekStrip();
+                    lucide.createIcons();
+                }, 350);
+            });
+
+            // Agregar etiqueta personalizada
+            document.getElementById('addCustomTagForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('customTagInput');
+                const cleanTag = input.value.trim().replace(/^#/, '');
+                if (!cleanTag) return;
+                if (!state.customTags.includes(cleanTag)) {
+                    state.customTags.push(cleanTag);
+                }
+                const entry = getDayEntry(state.selectedDate);
+                if (!entry.tags.includes(cleanTag)) {
+                    entry.tags.push(cleanTag);
+                }
+                input.value = '';
+                saveState();
+                renderJournalSection();
+                renderDateHeaderAndWeekStrip();
+                lucide.createIcons();
+            });
+
+            // Agregar bloque horario
+            document.getElementById('addBlockForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const timeInput = document.getElementById('blockTimeInput');
+                const textInput = document.getElementById('blockTextInput');
+                const text = textInput.value.trim();
+                if (!text) return;
+
+                const now = new Date();
+                const defaultTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                const time = timeInput.value || defaultTime;
+
+                const entry = getDayEntry(state.selectedDate);
+                if (!Array.isArray(entry.blocks)) entry.blocks = [];
+                entry.blocks.push({
+                    id: `blk_${Date.now()}`,
+                    time,
+                    text
+                });
+
+                textInput.value = '';
+                saveState();
+                renderJournalSection();
+                renderDateHeaderAndWeekStrip();
+                lucide.createIcons();
+            });
+
+            // Registrar o editar movimiento de caja
+            document.getElementById('txForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const editingId = document.getElementById('editingTxId').value;
+                const type = document.querySelector('input[name="txType"]:checked').value;
+                const concept = document.getElementById('txConcept').value.trim();
+                const amount = Math.max(0, parseFloat(document.getElementById('txAmount').value) || 0);
+                const category = document.getElementById('txCategory').value;
+                const method = document.getElementById('txMethod').value;
+
+                if (!concept || amount <= 0) return;
+
+                if (editingId) {
+                    const existing = state.transactions.find(t => t.id === editingId);
+                    if (existing) {
+                        Object.assign(existing, { type, concept, amount, category, method });
+                    }
+                    showToast('Movimiento actualizado', 'success');
+                } else {
+                    state.transactions.push({
+                        id: `tx_${Date.now()}`,
+                        date: state.selectedDate,
+                        type,
+                        concept,
+                        amount,
+                        category,
+                        method
+                    });
+                    showToast(type === 'income' ? 'Ingreso registrado' : 'Gasto registrado', 'success');
+                }
+
+                saveState();
+                resetTxForm();
+                renderAll();
+            });
+
+            // Modales
+            document.getElementById('toggleMonthCalBtn').addEventListener('click', openMonthCalModal);
+            document.getElementById('openSearchModalBtn').addEventListener('click', openSearchModal);
+            document.getElementById('globalSearchInput').addEventListener('input', (e) => {
+                renderSearchResults(e.target.value);
+            });
+
+            // Guardar o reagendar actividad futura
+            document.getElementById('scheduleForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const editId = document.getElementById('editingScheduleId').value;
+                const date = document.getElementById('schedDateInput').value;
+                const time = document.getElementById('schedTimeInput').value;
+                const title = document.getElementById('schedTitleInput').value.trim();
+                const tag = document.getElementById('schedTagInput').value;
+                const note = document.getElementById('schedNoteInput').value.trim();
+
+                if (!date || !title) return;
+
+                if (editId) {
+                    const existing = (state.scheduledActivities || []).find(a => a.id === editId);
+                    if (existing) {
+                        Object.assign(existing, { date, time, title, tag, note });
+                    }
+                    showToast('Actividad actualizada / reagendada', 'success');
+                } else {
+                    state.scheduledActivities.push({
+                        id: `sched_${Date.now()}`,
+                        date,
+                        time,
+                        title,
+                        tag,
+                        note,
+                        completed: false
+                    });
+                    const formattedDate = parseLocalDate(date).toLocaleDateString('es-AR', { day: '2-digit', month: 'short' });
+                    showToast(`Agendado para el ${formattedDate}`, 'success');
+                }
+
+                saveState();
+                closeScheduleModal();
+                renderAll();
+            });
+
+            document.getElementById('exportJsonBtn').addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Diario-Caja_${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                showToast('Respaldo JSON descargado', 'success');
+            });
+
+            document.getElementById('importJsonInput').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const imported = JSON.parse(ev.target.result);
+                        state = { ...state, ...imported };
+                        saveState();
+                        renderAll();
+                        showToast('Respaldo importado correctamente', 'success');
+                    } catch (err) {
+                        showToast('Archivo JSON inválido', 'error');
+                    }
+                };
+                reader.readAsText(file);
+                e.target.value = '';
+            });
+        }
+
+        window.onload = function () {
+            loadState();
+            const now = new Date();
+            document.getElementById('blockTimeInput').value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            setupEventListeners();
+            renderAll();
+        };
+    </script>
+</body>
+</html>
