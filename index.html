@@ -134,11 +134,75 @@
                     <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Con Journal</span>
                     <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-500"></span>Agendado</span>
                     <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Con Movimientos</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-lime-500"></span>Envío Lemon</span>
                 </div>
             </div>
 
             <!-- Tira de 7 días centrada en la fecha seleccionada -->
             <div id="weekStripGrid" class="grid grid-cols-7 gap-2"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 1.5 META MENSUAL BILLETERA LEMON ($ 1.000.000 / MES - ENVÍO DIARIO) -->
+        <!-- ================================================================= -->
+        <section class="bg-slate-50/80 border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="w-9 h-9 rounded-xl bg-lime-100 border border-lime-300/80 text-lime-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h3 class="text-sm font-bold text-slate-900">Ahorro Diario → Billetera Lemon</h3>
+                            <span id="lemonMonthBadge" class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 capitalize">Noviembre 2026</span>
+                        </div>
+                        <p id="lemonDailyGuideText" class="text-xs text-slate-500 mt-0.5">
+                            Objetivo diario base: <strong class="font-mono text-slate-700">$ 33.333</strong> para llegar a <strong class="font-mono text-slate-700">$ 1.000.000</strong> en el mes.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Control diario de marcar como realizado + editar monto del día o meta -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div class="flex items-center bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 gap-1.5" title="Monto a enviar hoy a Lemon">
+                        <span class="text-[11px] text-slate-400 font-medium">Hoy:</span>
+                        <span class="text-xs font-mono text-slate-500">$</span>
+                        <input type="number" id="lemonTodayAmountInput" step="any" min="0" class="w-24 text-xs font-mono font-bold text-slate-900 bg-transparent focus:outline-none">
+                    </div>
+
+                    <button type="button" id="toggleLemonTodayBtn" onclick="toggleLemonForSelectedDate()" class="px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all bg-white hover:bg-lime-50 border-slate-200 text-slate-700">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span id="toggleLemonBtnLabel">Marcar envío de hoy</span>
+                    </button>
+
+                    <button type="button" onclick="editLemonMonthlyTarget()" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-500 hover:text-slate-800 transition-colors" title="Ajustar meta mensual de Lemon">
+                        <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barrita de progreso mensual Lemon -->
+            <div class="space-y-1.5">
+                <div class="flex items-baseline justify-between gap-2 text-xs">
+                    <div class="flex items-baseline gap-2">
+                        <span id="lemonSavedTotalLabel" class="text-base sm:text-lg font-bold font-mono tabular-nums text-lime-700">$ 0</span>
+                        <span id="lemonTargetLabel" class="text-xs font-mono text-slate-500">de $ 1.000.000</span>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-mono">
+                        <span id="lemonDaysDoneLabel" class="text-slate-600">0 días enviados</span>
+                        <span id="lemonPercentLabel" class="font-bold text-lime-700 bg-lime-100/80 px-2 py-0.5 rounded-md">0%</span>
+                    </div>
+                </div>
+
+                <div class="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden p-0.5">
+                    <div id="lemonProgressBar" class="h-full bg-gradient-to-r from-lime-500 to-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span id="lemonRemainingText">Faltan $ 1.000.000 para completar la meta del mes.</span>
+                    <span id="lemonCatchupText" class="font-mono text-slate-600"></span>
+                </div>
+            </div>
         </section>
 
         <!-- ================================================================= -->
@@ -557,6 +621,12 @@
             entriesByDate: {},
             // scheduledActivities: [{ id, date, time, title, note, tag, completed }]
             scheduledActivities: [],
+            // lemonSavings: { monthlyTargets: { 'YYYY-MM': 1000000 }, entriesByDate: { 'YYYY-MM-DD': { done: true, amount: 33333 } } }
+            lemonSavings: {
+                defaultMonthlyTarget: 1000000,
+                monthlyTargets: {},
+                entriesByDate: {}
+            },
             // transactions: [{ id, date, type, concept, amount, category, method, createdAt }]
             transactions: []
         };
@@ -575,6 +645,11 @@
                 }
                 if (!state.entriesByDate || typeof state.entriesByDate !== 'object') state.entriesByDate = {};
                 if (!Array.isArray(state.scheduledActivities)) state.scheduledActivities = [];
+                if (!state.lemonSavings || typeof state.lemonSavings !== 'object') {
+                    state.lemonSavings = { defaultMonthlyTarget: 1000000, monthlyTargets: {}, entriesByDate: {} };
+                }
+                if (!state.lemonSavings.monthlyTargets) state.lemonSavings.monthlyTargets = {};
+                if (!state.lemonSavings.entriesByDate) state.lemonSavings.entriesByDate = {};
                 if (!Array.isArray(state.transactions)) state.transactions = [];
                 if (!Array.isArray(state.customTags) || state.customTags.length === 0) state.customTags = [...DEFAULT_TAGS];
                 if (!state.selectedDate) state.selectedDate = '2026-11-29';
@@ -678,6 +753,153 @@
             const b = parseLocalDate(toDateStr);
             const msPerDay = 24 * 60 * 60 * 1000;
             return Math.round((b - a) / msPerDay);
+        }
+
+        // =====================================================================
+        // LEMON DAILY SAVINGS HELPERS & ACTIONS
+        // =====================================================================
+        function getDaysInMonthForDate(dateStr) {
+            const [y, m] = dateStr.split('-').map(Number);
+            return new Date(y, m, 0).getDate();
+        }
+
+        function getLemonMonthlyTarget(monthPrefix) {
+            const custom = state.lemonSavings?.monthlyTargets?.[monthPrefix];
+            if (typeof custom === 'number' && custom > 0) return custom;
+            return state.lemonSavings?.defaultMonthlyTarget || 1000000;
+        }
+
+        function getLemonDailyRecommended(dateStr) {
+            const monthPrefix = dateStr.slice(0, 7);
+            const target = getLemonMonthlyTarget(monthPrefix);
+            const daysInMonth = getDaysInMonthForDate(dateStr);
+            return Math.round(target / daysInMonth);
+        }
+
+        function getLemonEntryForDate(dateStr) {
+            return state.lemonSavings?.entriesByDate?.[dateStr] || null;
+        }
+
+        function toggleLemonForSelectedDate() {
+            const dateStr = state.selectedDate;
+            if (!state.lemonSavings.entriesByDate) state.lemonSavings.entriesByDate = {};
+            const existing = state.lemonSavings.entriesByDate[dateStr];
+            const inputEl = document.getElementById('lemonTodayAmountInput');
+            const inputAmount = Math.max(0, parseFloat(inputEl?.value) || 0);
+            const defaultDaily = getLemonDailyRecommended(dateStr);
+
+            if (existing && existing.done) {
+                delete state.lemonSavings.entriesByDate[dateStr];
+                saveState();
+                renderAll();
+                showToast('Envío a Lemon del día desmarcado', 'info');
+            } else {
+                const amountToSave = inputAmount > 0 ? inputAmount : defaultDaily;
+                state.lemonSavings.entriesByDate[dateStr] = {
+                    done: true,
+                    amount: amountToSave
+                };
+                saveState();
+                renderAll();
+                showToast(`Envío de ${formatARS(amountToSave)} a Lemon registrado`, 'success');
+            }
+        }
+
+        function editLemonMonthlyTarget() {
+            const monthPrefix = state.selectedDate.slice(0, 7);
+            const currentTarget = getLemonMonthlyTarget(monthPrefix);
+            const container = document.getElementById('lemonDailyGuideText');
+            if (!container) return;
+
+            container.innerHTML = `
+                <span class="inline-flex items-center gap-1.5 flex-wrap">
+                    <span>Meta del mes ($ ARS):</span>
+                    <input type="number" id="inlineLemonTargetInput" value="${currentTarget}" min="1000" step="1000"
+                        class="w-28 px-2 py-0.5 rounded-lg bg-white border border-lime-400 text-xs font-mono font-bold text-slate-900 focus:outline-none">
+                    <button type="button" onclick="saveInlineLemonTarget()" class="px-2 py-0.5 rounded-lg bg-lime-600 hover:bg-lime-700 text-white text-[11px] font-semibold">Guardar</button>
+                    <button type="button" onclick="renderLemonSavingsSection()" class="px-2 py-0.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-medium">Cancelar</button>
+                </span>
+            `;
+            const inp = document.getElementById('inlineLemonTargetInput');
+            if (inp) inp.focus();
+        }
+
+        function saveInlineLemonTarget() {
+            const inp = document.getElementById('inlineLemonTargetInput');
+            if (!inp) return;
+            const val = Math.max(1000, parseFloat(inp.value) || 1000000);
+            const monthPrefix = state.selectedDate.slice(0, 7);
+            state.lemonSavings.monthlyTargets[monthPrefix] = val;
+            saveState();
+            renderAll();
+            showToast(`Meta mensual Lemon actualizada a ${formatARS(val)}`, 'success');
+        }
+
+        function renderLemonSavingsSection() {
+            const dateStr = state.selectedDate;
+            const monthPrefix = dateStr.slice(0, 7);
+            const currentObj = parseLocalDate(dateStr);
+            const monthLabel = currentObj.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+            const daysInMonth = getDaysInMonthForDate(dateStr);
+            const target = getLemonMonthlyTarget(monthPrefix);
+            const dailyBase = getLemonDailyRecommended(dateStr);
+
+            document.getElementById('lemonMonthBadge').textContent = monthLabel;
+
+            // Calcular acumulado del mes y días enviados
+            let totalSaved = 0;
+            let daysDoneCount = 0;
+            Object.entries(state.lemonSavings?.entriesByDate || {}).forEach(([dKey, info]) => {
+                if (dKey.startsWith(monthPrefix) && info && info.done) {
+                    totalSaved += Math.max(0, Number(info.amount) || 0);
+                    daysDoneCount++;
+                }
+            });
+
+            const todayEntry = getLemonEntryForDate(dateStr);
+            const isTodayDone = Boolean(todayEntry && todayEntry.done);
+
+            const amountInput = document.getElementById('lemonTodayAmountInput');
+            if (amountInput) {
+                amountInput.value = isTodayDone ? todayEntry.amount : dailyBase;
+            }
+
+            const toggleBtn = document.getElementById('toggleLemonTodayBtn');
+            const toggleLabel = document.getElementById('toggleLemonBtnLabel');
+            if (toggleBtn && toggleLabel) {
+                if (isTodayDone) {
+                    toggleBtn.className = 'px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all bg-lime-600 hover:bg-lime-700 border-lime-600 text-white shadow-2xs';
+                    toggleLabel.textContent = 'Enviado hoy ✓';
+                } else {
+                    toggleBtn.className = 'px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all bg-white hover:bg-lime-50 border-slate-200 hover:border-lime-400 text-slate-700';
+                    toggleLabel.textContent = 'Marcar envío de hoy';
+                }
+            }
+
+            const pct = target > 0 ? Math.min(100, Math.round((totalSaved / target) * 100)) : 0;
+            const remaining = Math.max(0, target - totalSaved);
+
+            document.getElementById('lemonSavedTotalLabel').textContent = formatARS(totalSaved);
+            document.getElementById('lemonTargetLabel').textContent = `de ${formatARS(target)}`;
+            document.getElementById('lemonDaysDoneLabel').textContent = `${daysDoneCount}/${daysInMonth} días enviados`;
+            document.getElementById('lemonPercentLabel').textContent = `${pct}%`;
+            document.getElementById('lemonProgressBar').style.width = `${pct}%`;
+
+            document.getElementById('lemonDailyGuideText').innerHTML = `
+                Cuota diaria base (${daysInMonth} días): <strong class="font-mono text-slate-700">${formatARS(dailyBase)}</strong>/día para alcanzar <strong class="font-mono text-slate-700">${formatARS(target)}</strong>.
+            `;
+
+            const dayOfMonth = currentObj.getDate();
+            const remainingDaysIncludingToday = Math.max(1, daysInMonth - dayOfMonth + (isTodayDone ? 0 : 1));
+            const catchupDaily = remaining > 0 ? Math.ceil(remaining / remainingDaysIncludingToday) : 0;
+
+            document.getElementById('lemonRemainingText').textContent = remaining > 0
+                ? `Faltan ${formatARS(remaining)} para completar la meta del mes.`
+                : '¡Meta mensual de ahorro en Lemon alcanzada!';
+
+            document.getElementById('lemonCatchupText').textContent = remaining > 0
+                ? `Ritmo p/ llegar: ${formatARS(catchupDaily)}/día (${remainingDaysIncludingToday}d rest.)`
+                : '100% cumplido';
         }
 
         function selectDate(dateStr) {
@@ -827,6 +1049,7 @@
                 const hasScheduled = dayScheduled.length > 0;
                 const dayTxs = state.transactions.filter(t => t.date === dStr);
                 const hasTxs = dayTxs.length > 0;
+                const hasLemon = Boolean(getLemonEntryForDate(dStr)?.done);
 
                 cellsHtml.push(`
                     <button type="button" onclick="selectDate('${dStr}')" class="rounded-xl border p-2 sm:p-2.5 flex flex-col items-center justify-center transition-all ${
@@ -840,6 +1063,7 @@
                             ${hasJournal ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-indigo-300' : 'bg-indigo-500'}" title="Con Journal"></span>` : ''}
                             ${hasScheduled ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-sky-300' : 'bg-sky-500'}" title="${dayScheduled.length} agendada(s)"></span>` : ''}
                             ${hasTxs ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-emerald-300' : 'bg-emerald-500'}" title="Con Movimientos"></span>` : ''}
+                            ${hasLemon ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-lime-300' : 'bg-lime-500'}" title="Envío a Lemon realizado"></span>` : ''}
                         </div>
                     </button>
                 `);
@@ -1492,6 +1716,7 @@
         function renderAll() {
             renderUpcomingBanner();
             renderDateHeaderAndWeekStrip();
+            renderLemonSavingsSection();
             renderKPIs();
             renderJournalSection();
             renderTransactionsSection();
@@ -1499,6 +1724,22 @@
         }
 
         function setupEventListeners() {
+            document.getElementById('lemonTodayAmountInput').addEventListener('change', (e) => {
+                const dateStr = state.selectedDate;
+                const existing = getLemonEntryForDate(dateStr);
+                if (existing && existing.done) {
+                    const val = Math.max(0, parseFloat(e.target.value) || 0);
+                    if (val <= 0) {
+                        delete state.lemonSavings.entriesByDate[dateStr];
+                    } else {
+                        existing.amount = val;
+                    }
+                    saveState();
+                    renderAll();
+                    showToast('Monto enviado a Lemon actualizado', 'success');
+                }
+            });
+
             document.getElementById('prevDayBtn').addEventListener('click', () => {
                 selectDate(addDays(state.selectedDate, -1));
             });
